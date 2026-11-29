@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Volvelle — Consultazione archivio visivo</title>
+<style>
+:root{--bg:#10131b;--panel:#1b2030;--line:#454e63;--ink:#f4f4f5;--muted:#b7bfd0;--accent:#d9bd82}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Arial,sans-serif}
+header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center}
+h1{font-size:18px;margin:0;letter-spacing:.08em}header p{color:var(--muted);margin:5px 0 0;font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,.9fr);gap:14px;padding:14px;min-height:calc(100vh - 76px)}
+#mapWrap{position:relative;min-height:480px;height:calc(100vh - 110px);background:#0b0d13;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#map{width:100%;height:100%;display:block}
+#mapHelp{position:absolute;left:14px;bottom:12px;color:#c5c9d4;background:#151925dc;padding:8px 10px;border-radius:7px;font-size:11px}
+aside{overflow:auto;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 104px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+h2{font-size:13px;letter-spacing:.09em;margin:0 0 8px;color:var(--accent)}
+p.note{font-size:12px;line-height:1.45;color:var(--muted);margin:5px 0 10px}
+.dial{display:grid;grid-template-columns:58px 1fr 54px;gap:9px;align-items:center;padding:9px 0;border-top:1px solid #343b4d}
+.disc{width:54px;height:54px;border-radius:50%;border:1px solid #9a8b6e;background:radial-gradient(circle,#262d40 0 27%,#9a8b6e 29% 31%,#262d40 33% 60%,#9a8b6e 62% 64%,#202638 66%);display:grid;place-items:center;transition:transform .25s;cursor:pointer}
+.disc span{font-size:9px;text-align:center;max-width:40px;overflow-wrap:anywhere}
+.dial label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.dial strong{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere}
+.dial small{font-size:10px;color:var(--muted)}
+button,input{font:inherit;color:var(--ink);background:#252c3e;border:1px solid #59637a;border-radius:6px;padding:7px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+.step{display:flex;gap:5px;justify-content:flex-end}.step button{width:25px;padding:3px}
+.controls{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.controls button{font-size:11px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.stat{background:#252c3e;border-radius:8px;padding:9px}.stat b{font-size:20px;display:block}.stat span{font-size:10px;color:var(--muted)}
+#results{font-size:12px;line-height:1.5;color:var(--muted);margin-top:8px}
+#detail{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start}
+#detail img{width:110px;height:110px;object-fit:contain;background:#0d1018;border-radius:6px}
+#detail strong{display:block;margin-bottom:5px}#detail div{font-size:11px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}
+#search{width:100%;margin-top:7px}
+#list{max-height:220px;overflow:auto;margin-top:8px}
+.item{display:flex;gap:8px;align-items:center;padding:6px;border-top:1px solid #343b4d;cursor:pointer}
+.item img{width:38px;height:38px;object-fit:cover;border-radius:4px}
+.item span{font-size:11px}
+footer{font-size:10px;color:var(--muted);padding:0 20px 12px}
+@media(max-width:850px){main{height:auto;grid-template-columns:1fr}#mapWrap{height:60vh;min-height:380px}aside{max-height:none}header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div><h1 id="pageTitle">VOLVELLE · CONSULTAZIONE DELL’ARCHIVIO VISIVO</h1><p id="subtitle">Mappa tridimensionale e interrogazione dell’archivio</p></div><div id="total">Caricamento…</div></header>
+<main>
+<section id="mapWrap"><canvas id="map"></canvas><div id="mapHelp">Trascina per ruotare · rotella per zoom · seleziona un punto per leggere la scheda</div></section>
+<aside>
+ <section class="panel"><h2>01 / VOLVELLE</h2><p class="note">Ruota i tre dischi per consultare l’archivio attraverso categoria, soggetto e autore. La mappa t-SNE non viene ricalcolata: i filtri interrogano i dati già presenti.</p><div id="dials"></div>
+ <div class="controls"><button id="reset">Azzera filtri</button><button id="all">Mostra tutto</button></div></section>
+ <section class="panel"><h2>02 / RISULTATI DELLA CONSULTAZIONE</h2><div id="stats" class="stats"></div><div id="results"></div></section>
+ <section class="panel"><h2>03 / IMMAGINE SELEZIONATA</h2><div id="detail"><img id="detailImg" alt=""><div><strong id="detailTitle">Seleziona un punto della mappa</strong><div id="detailMeta">La scheda mostrerà i metadati disponibili.</div></div></div></section>
+ <section class="panel"><h2>04 / ELENCO DELLE IMMAGINI</h2><input id="search" placeholder="Cerca titolo, autore o note…"><div id="list"></div></section>
+</aside>
+</main>
+<footer>Nota metodologica: la vicinanza t-SNE esprime una relazione nello spazio delle caratteristiche utilizzate per costruire la mappa; non dimostra da sola una somiglianza semantica.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+let DATA=[], pointObjects=[], filtered=[];
+const $=id=>document.getElementById(id);
+const fields=[
+ {key:'category',label:'Categoria'},
+ {key:'subject',label:'Soggetto'},
+ {key:'author',label:'Autore / provenienza'}
+];
+let choices={},selectedId=null;
+function valList(v){return Array.isArray(v)?v:[v]}
+function valuesFor(key){
+ const vals=new Set();
+ DATA.forEach(p=>valList(p[key]).forEach(x=>{if(x!==undefined&&x!==null&&String(x).trim())vals.add(String(x).trim())}));
+ return ['Tutti',...Array.from(vals).sort((a,b)=>a.localeCompare(b,'it'))];
+}
+function buildDials(){
+ $('dials').innerHTML='';
+ fields.forEach(f=>{
+  const vals=valuesFor(f.key);choices[f.key]=0;
+  const row=document.createElement('div');row.className='dial';
+  const disc=document.createElement('div');disc.className='disc';const dtext=document.createElement('span');disc.append(dtext);
+  const mid=document.createElement('div');const label=document.createElement('label');label.textContent=f.label;const strong=document.createElement('strong');const small=document.createElement('small');mid.append(label,strong,small);
+  const step=document.createElement('div');step.className='step';const minus=document.createElement('button');minus.textContent='−';minus.setAttribute('aria-label','Valore precedente');const plus=document.createElement('button');plus.textContent='+';plus.setAttribute('aria-label','Valore successivo');step.append(minus,plus);
+  row.append(disc,mid,step);$('dials').append(row);
+  const render=()=>{const v=vals[choices[f.key]];strong.textContent=v;dtext.textContent=v;small.textContent=choices[f.key]?'filtro attivo':'nessun filtro';disc.style.transform=`rotate(${choices[f.key]*360/vals.length}deg)`;dtext.style.transform=`rotate(${-choices[f.key]*360/vals.length}deg)`};
+  const move=d=>{choices[f.key]=(choices[f.key]+d+vals.length)%vals.length;render();update()};
+  minus.onclick=()=>move(-1);plus.onclick=()=>move(1);disc.onclick=()=>move(1);render();
+ });
+}
+function selectedValue(key){return valuesFor(key)[choices[key]]}
+function hasValue(p,key,value){if(value==='Tutti')return true;const v=p[key];return valList(v).map(x=>String(x).trim()).includes(value)}
+function match(p){
+ const query=$('search').value.toLowerCase().trim();
+ const searchable=[p.id,p.title,p.subject,p.category,p.author,p.source,p.notes].flatMap(valList).join(' ').toLowerCase();
+ return fields.every(f=>hasValue(p,f.key,selectedValue(f.key)))&&searchable.includes(query);
+}
+function setupMap(){
+ const canvas=$('map'),scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0d13);
+ const camera=new THREE.PerspectiveCamera(55,1,.1,10000);camera.position.set(0,0,125);
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ const controls=new THREE.OrbitControls(camera,canvas);controls.enableDamping=true;
+ const ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),loader=new THREE.TextureLoader();
+ const max=Math.max(...DATA.flatMap(p=>[Math.abs(Number(p.x)||0),Math.abs(Number(p.y)||0),Math.abs(Number(p.z)||0)]),1),scale=48/max;
+ DATA.forEach(p=>{
+  const mat=new THREE.SpriteMaterial({color:0xffffff,transparent:true,opacity:.95});
+  const sprite=new THREE.Sprite(mat);
+  if(p.image){loader.load(p.image,tex=>{tex.colorSpace=THREE.SRGBColorSpace||tex.encoding;mat.map=tex;mat.needsUpdate=true},undefined,()=>{mat.color.set(0x8c9bb8)})}
+  sprite.position.set((Number(p.x)||0)*scale,(Number(p.y)||0)*scale,(Number(p.z)||0)*scale);
+  const s=DATA.length>700?2.8:DATA.length>300?3.5:4.5;sprite.scale.set(s,s,1);sprite.userData.record=p;scene.add(sprite);pointObjects.push(sprite);
+ });
+ function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+ window.addEventListener('resize',resize);resize();
+ canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-((e.clientY-r.top)/r.height*2-1);ray.setFromCamera(mouse,camera);
+  const hit=ray.intersectObjects(pointObjects.filter(o=>o.visible))[0];if(hit)showDetail(hit.object.userData.record);
+ });
+ function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+}
+function showDetail(p){
+ selectedId=String(p.id??p.filename??'');
+ $('detailTitle').textContent=p.title??p.subject??p.filename??p.id??'Immagine';
+ $('detailImg').src=p.image??'';$('detailImg').alt=p.title??p.subject??p.id??'Immagine selezionata';
+ $('detailMeta').textContent=[
+  'ID: '+(p.id??'—'),'Categoria: '+(p.category||'non indicata'),
+  'Soggetto: '+(p.subject||'non indicato'),'Autore / provenienza: '+(p.author||'—'),
+  'Fonte: '+(p.source||'—'),'Note: '+(p.notes||'—')
+ ].join('\n');
+}
+function update(){
+ filtered=DATA.filter(match);
+ pointObjects.forEach(o=>{const ok=match(o.userData.record);o.visible=ok;o.material.opacity=ok?1:.10;o.material.color.set(ok?0xffffff:0x555b68)});
+ $('stats').innerHTML=`<div class="stat"><b>${filtered.length}</b><span>risultati</span></div><div class="stat"><b>${DATA.length-filtered.length}</b><span>non visualizzati</span></div><div class="stat"><b>${DATA.length}</b><span>immagini totali</span></div>`;
+ $('results').textContent=`I filtri attuali restituiscono ${filtered.length} immagini su ${DATA.length}.`;
+ $('list').innerHTML='';
+ filtered.slice(0,100).forEach(p=>{const el=document.createElement('div');el.className='item';const im=document.createElement('img');im.loading='lazy';im.src=p.image||'';const t=document.createElement('span');t.textContent=p.title??p.subject??p.filename??p.id;el.append(im,t);el.onclick=()=>showDetail(p);$('list').append(el)});
+ $('total').textContent=`${DATA.length} immagini · ${filtered.length} in evidenza`;
+}
+$('search').oninput=update;
+$('reset').onclick=()=>{$('search').value='';buildDials();update()};
+$('all').onclick=()=>{$('reset').click()};
+fetch('./data.json').then(r=>{if(!r.ok)throw Error('Impossibile caricare data.json (controlla che sia nella stessa cartella di index.html)');return r.json()}).then(data=>{
+ DATA=data;if(!Array.isArray(DATA)||!DATA.length)throw Error('Il dataset è vuoto o non è un array JSON');
+ const required=['x','y','z','image'];const missing=required.filter(k=>!(k in DATA[0]));
+ if(missing.length)throw Error('Nel dataset mancano i campi obbligatori: '+missing.join(', '));
+ buildDials();setupMap();update();showDetail(DATA[0]);
+}).catch(err=>{$('total').textContent='Errore nel caricamento';$('results').textContent=err.message+'. Verifica data.json e i percorsi delle immagini.'});
+</script>
+</body></html>
